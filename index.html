@@ -4,8 +4,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Five Caves Spirits is a premium Irish gin inspired by Cave Hill. Discover the gin, meet the team, and get in touch." />
-  <title>Five Caves Spirits</title>
+  <title>Five Caves Spirits v2</title>
   <link rel="icon" type="image/jpg" href="./images/FC_Favicon_PNG.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" />
 
   <style>
     :root {
@@ -480,6 +482,7 @@
 
     .product-card,
     .team-card,
+    .stockist-panel,
     .contact-card {
       border: 1px solid rgba(17, 19, 21, .1);
       border-radius: var(--radius);
@@ -577,6 +580,316 @@
       object-fit: cover;
     }
 
+    #where-to-buy {
+      z-index: 25;
+      padding-block: clamp(58px, 7vw, 92px);
+    }
+
+    #where-to-buy .section-inner {
+      width: min(var(--content), 100%);
+      grid-template-columns: minmax(0, 1fr) clamp(240px, 22vw, 400px) minmax(0, 1fr);
+      gap: clamp(18px, 2vw, 32px);
+      align-items: center;
+    }
+
+    #where-to-buy .section-copy {
+      position: static;
+      min-width: 0;
+      max-width: 460px;
+      grid-column: 1;
+    }
+
+    #where-to-buy .stockist-panel {
+      grid-column: 3;
+    }
+
+    #where-to-buy .location-controls {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    #where-to-buy .location-controls input {
+      flex: 1 1 160px;
+      width: 100%;
+    }
+
+    #where-to-buy .location-controls button {
+      flex: 1 1 auto;
+    }
+
+    .stockist-panel {
+      min-width: 0;
+      overflow: hidden;
+      padding: 10px;
+      border: 2px solid rgba(17, 19, 21, .82);
+      background: rgba(17, 19, 21, .86);
+      box-shadow: 0 24px 70px rgba(17, 19, 21, .2);
+    }
+
+    .location-finder {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding: clamp(14px, 2vw, 18px);
+      border-radius: var(--radius);
+      background: rgba(255, 253, 247, .96);
+    }
+
+    .location-finder label {
+      color: var(--ink);
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .location-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .location-controls input {
+      min-width: 0;
+      min-height: 42px;
+      padding: 10px 12px;
+      border: 1px solid rgba(17, 19, 21, .18);
+      border-radius: var(--radius);
+      color: var(--ink);
+      background: var(--white);
+      font: inherit;
+    }
+
+    .location-controls button {
+      min-height: 42px;
+      padding: 10px 14px;
+      border: 1px solid rgba(17, 19, 21, .12);
+      border-radius: var(--radius);
+      color: var(--white);
+      background: var(--forest);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .location-controls button.secondary {
+      color: var(--forest);
+      background: rgba(20, 55, 42, .08);
+    }
+
+    .location-status {
+      min-height: 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .stockist-map {
+      width: 100%;
+      height: clamp(300px, 30vw, 390px);
+      min-height: 300px;
+      background: var(--mist);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .stockist-map .leaflet-tile {
+      filter: saturate(1.04) contrast(1.08) brightness(.88);
+    }
+
+    .stockist-list {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      margin: 24px 0 0;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 18px 8px 0 0;
+      border-top: 1px solid rgba(17, 19, 21, .12);
+      list-style: none;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(20, 55, 42, .45) transparent;
+    }
+
+    .stockist-list::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .stockist-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .stockist-list::-webkit-scrollbar-thumb {
+      background: rgba(20, 55, 42, .35);
+      border-radius: 10px;
+    }
+
+    .stockist-list button {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid rgba(17, 19, 21, .08);
+      border-radius: var(--radius);
+      color: var(--muted);
+      background: rgba(255, 253, 247, .68);
+      font-size: 15px;
+      line-height: 1.45;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .18s ease, background .18s ease, box-shadow .18s ease;
+    }
+
+    .stockist-list button:hover,
+    .stockist-list button:focus-visible,
+    .stockist-list button.is-active {
+      border-color: rgba(200, 169, 92, .65);
+      background: rgba(255, 253, 247, .98);
+      box-shadow: 0 10px 26px rgba(17, 19, 21, .08);
+      outline: none;
+    }
+
+    .stockist-list button.is-nearest {
+      border-color: rgba(200, 169, 92, .82);
+      background: rgba(255, 253, 247, .98);
+      box-shadow: 0 14px 32px rgba(200, 169, 92, .18);
+    }
+
+    .stockist-list strong,
+    .stockist-popup strong {
+      display: block;
+      color: var(--ink);
+      font-size: 16px;
+    }
+
+    .stockist-popup {
+      color: var(--muted);
+      font-family: Dunbar, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      line-height: 1.35;
+    }
+
+    .stockist-distance {
+      display: block;
+      margin-top: 4px;
+      color: var(--forest);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .stockist-rank {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      margin-bottom: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: var(--forest);
+      background: rgba(200, 169, 92, .26);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    .stockist-prompt {
+      margin-top: 10px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      color: var(--white);
+      background: rgba(17, 19, 21, .9);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+
+    .stockist-prompt a {
+      color: var(--gold);
+      font-weight: 800;
+      text-underline-offset: 4px;
+    }
+
+    .leaflet-container {
+      font: inherit;
+    }
+
+    .leaflet-control-zoom {
+      border: 0 !important;
+      box-shadow: 0 10px 28px rgba(17, 19, 21, .16);
+    }
+
+    .leaflet-control-zoom a {
+      border: 0 !important;
+      color: var(--forest) !important;
+      background: rgba(255, 253, 247, .96) !important;
+      font-weight: 800;
+    }
+
+    .leaflet-control-attribution {
+      border-top-left-radius: var(--radius);
+      background: rgba(255, 253, 247, .86) !important;
+      font-size: 11px;
+    }
+
+    .leaflet-popup-content-wrapper,
+    .leaflet-popup-tip {
+      border: 1px solid rgba(17, 19, 21, .08);
+      background: rgba(255, 253, 247, .98);
+      box-shadow: 0 18px 44px rgba(17, 19, 21, .18);
+    }
+
+    .stockist-marker {
+      border: 0;
+      background: transparent;
+    }
+
+    .stockist-marker span {
+      position: relative;
+      display: block;
+      width: 24px;
+      height: 24px;
+      background: var(--forest);
+      border: 2px solid var(--gold);
+      border-radius: 50% 50% 50% 0;
+      box-shadow: 0 10px 24px rgba(17, 19, 21, .26);
+      transform: rotate(-45deg);
+    }
+
+    .stockist-marker span::after {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 50%;
+      background: var(--white);
+    }
+
+    .stockist-marker.is-nearest span {
+      width: 34px;
+      height: 34px;
+      background: var(--gold);
+      border-color: var(--forest);
+      box-shadow:
+        0 0 0 8px rgba(200, 169, 92, .26),
+        0 14px 34px rgba(17, 19, 21, .34);
+    }
+
+    .stockist-marker.is-nearest span::after {
+      inset: 9px;
+      background: var(--forest);
+    }
+
+    #where-to-buy .stockist-marker.is-bar span::after {
+      display: none;
+    }
+
+    #where-to-buy .stockist-marker.is-bar svg {
+      position: absolute;
+      inset: 2px;
+      width: calc(100% - 4px);
+      height: calc(100% - 4px);
+      color: var(--white);
+      transform: rotate(45deg);
+    }
+
+    #where-to-buy .stockist-marker.is-bar.is-nearest svg {
+      color: var(--forest);
+    }
+
     .contact-card {
       min-width: 0;
       padding: clamp(22px, 4vw, 34px);
@@ -588,6 +901,10 @@
     .contact-column {
       display: grid;
       gap: 24px;
+    }
+
+    #contact .contact-card {
+      color: var(--ink);
     }
 
     .contact-note {
@@ -671,6 +988,18 @@
       #contact .section-inner {
         width: min(var(--content), 100%);
         grid-template-columns: 1fr;
+      }
+
+      #where-to-buy .section-inner {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      #where-to-buy .section-copy {
+        max-width: 700px;
+      }
+
+      #where-to-buy .stockist-panel {
+        grid-column: auto;
       }
 
       .hero-copy,
@@ -980,6 +1309,19 @@
         font-size: clamp(26px, 9vw, 34px);
       }
 
+      .stockist-map {
+        height: 420px;
+      }
+
+      .location-controls {
+        grid-template-columns: 1fr;
+      }
+
+      #where-to-buy .location-controls {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+
       .age-strip {
         display: none;
       }
@@ -1021,6 +1363,7 @@
       <a href="#home">Home</a>
       <a href="#product">Product</a>
       <a href="#team">Team</a>
+      <a href="#where-to-buy">Where to Buy</a>
       <a href="#contact">Contact Us</a>
     </nav>
   </header>
@@ -1082,12 +1425,36 @@
       </div>
     </section>
 
-    <section class="section" id="contact">
+    <section class="section alt" id="where-to-buy">
+      <div class="section-inner">
+        <div class="section-copy">
+          <p class="eyebrow">Where to Buy</p>
+          <h2>Find Five Caves Near You</h2>
+          <ul class="stockist-list" id="stockistList" aria-label="Stockist locations"></ul>
+        </div>
+
+        <div class="stockist-panel">
+          <form class="location-finder" id="locationFinder">
+            <label for="locationInput">Put in your location</label>
+            <div class="location-controls">
+              <input id="locationInput" name="location" type="text" autocomplete="postal-code" placeholder="Enter a UK postcode" />
+              <button type="submit">Find closest</button>
+              <button class="secondary" id="useLocation" type="button">Use my location</button>
+            </div>
+            <p class="location-status" id="locationStatus" aria-live="polite"></p>
+          </form>
+          <div class="stockist-map" id="stockistMap" aria-label="Map of Five Caves Spirits stockists"></div>
+          <p class="stockist-prompt">See us in a location that isn't listed? <a href="#contact">Contact us below</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section dark" id="contact">
       <div class="section-inner">
         <div class="section-copy">
           <p class="eyebrow">Contact Us</p>
           <h2>Sales, Events & General Enquiries</h2>
-          <p>We are currently developing our network throughout Northern Ireland across bars, restaurants, hotels and independent retailers. If you would like more detail on where to buy our product please get in touch via our email or social media!</p>
+          <p>We are continuing to develop our network throughout Northern Ireland across bars, restaurants, hotels and independent retailers. If you would like more detail on where to buy our product please get in touch via our email or social media!</p>
           
         </div>
 
@@ -1120,6 +1487,9 @@
     <span class="footer-credits">Design by Dave Hanna, with additional designs by Ellie McKay. Photography by Tom Hagan at <a href="https://roxcammedia.com" target="_blank" rel="noopener noreferrer">Roxcam Media</a>.</span>
   </footer>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
   <script>
     const root = document.documentElement;
     const header = document.getElementById("siteHeader");
@@ -1211,6 +1581,253 @@
     updateScrollEffects();
 
     document.getElementById("year").textContent = new Date().getFullYear();
+
+    const stockists = [
+      {
+        type: "off-licence",
+        name: "Lustys Centra, Larne",
+        address: "127 Old Glenarm Rd, Larne BT40 1NQ",
+        lat: 54.856435,
+        lng: -5.815444
+      },
+      {
+        type: "bar",
+        name: "Margot",
+        address: "18-20 Donegall Square East, Belfast, BT1 5HE",
+        lat: 54.596343,
+        lng: -5.928411
+      },
+      {
+        type: "bar",
+        name: "The Linen Hall Bar",
+        address: "21 Bedford Street, Belfast",
+        lat: 54.593949,
+        lng: -5.931392
+      },
+    ];
+
+    function initStockistMap() {
+      const mapElement = document.getElementById("stockistMap");
+      const listElement = document.getElementById("stockistList");
+      const finderForm = document.getElementById("locationFinder");
+      const locationInput = document.getElementById("locationInput");
+      const useLocationButton = document.getElementById("useLocation");
+      const locationStatus = document.getElementById("locationStatus");
+      if (!mapElement || !listElement || typeof L === "undefined") return;
+
+      const map = L.map(mapElement, {
+        scrollWheelZoom: true,
+        minZoom: 1,
+        maxZoom: 19,
+        maxBounds: [[-85, -Infinity], [85, Infinity]],
+        maxBoundsViscosity: 1
+      }).setView([54.7877, -6.4923], 8);
+
+      try {
+        const basemap = L.maplibreGL({
+          style: "https://tiles.openfreemap.org/styles/liberty",
+          attribution: '<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        }).addTo(map);
+        const glMap = basemap.getMaplibreMap();
+        const mapNotice = "The map background could not load. You can still browse stockists or search by postcode.";
+        glMap.on("error", () => {
+          if (locationStatus && !locationStatus.textContent) locationStatus.textContent = mapNotice;
+        });
+        glMap.on("idle", () => {
+          if (locationStatus && locationStatus.textContent === mapNotice) locationStatus.textContent = "";
+        });
+      } catch (error) {
+        if (locationStatus) locationStatus.textContent = "The interactive map could not start. You can still browse stockists or search by postcode.";
+      }
+
+      function venueType(stockist) {
+        return stockist.type === "bar" ? "Bar" : "Off-licence";
+      }
+
+      function stockistIcon(stockist, nearest = false) {
+        const isBar = stockist.type === "bar";
+        const glass = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-9 9L3 4ZM12 13v7M7 20h10M6 7h12"/></svg>';
+        return L.divIcon({
+          className: `stockist-marker${isBar ? " is-bar" : ""}${nearest ? " is-nearest" : ""}`,
+          html: `<span>${isBar ? glass : ""}</span>`,
+          iconSize: nearest ? [42, 42] : [28, 28],
+          iconAnchor: nearest ? [21, 42] : [14, 28],
+          popupAnchor: nearest ? [0, -42] : [0, -28]
+        });
+      }
+
+      const markers = stockists.map((stockist) => {
+        const popup = `
+          <div class="stockist-popup">
+            <strong>${stockist.name}</strong>
+            <span>${venueType(stockist)}</span><br>
+            <span>${stockist.address}</span>
+          </div>
+        `;
+
+        return L.marker([stockist.lat, stockist.lng], {
+          icon: stockistIcon(stockist),
+          title: `${stockist.name} (${venueType(stockist)})`,
+          alt: `${stockist.name} (${venueType(stockist)})`
+        })
+          .addTo(map)
+          .bindPopup(popup);
+      });
+
+      if (markers.length > 1) {
+        const group = L.featureGroup(markers);
+        map.fitBounds(group.getBounds().pad(0.18));
+      }
+
+      function distanceInMiles(from, to) {
+        const earthRadiusMiles = 3958.8;
+        const toRadians = (degrees) => degrees * Math.PI / 180;
+        const dLat = toRadians(to.lat - from.lat);
+        const dLng = toRadians(to.lng - from.lng);
+        const lat1 = toRadians(from.lat);
+        const lat2 = toRadians(to.lat);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+        return earthRadiusMiles * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      function focusStockist(index, button) {
+        const stockist = stockists[index];
+        const marker = markers[index];
+        if (!stockist || !marker) return;
+
+        listElement.querySelectorAll("button").forEach((item) => item.classList.remove("is-active"));
+        if (button) button.classList.add("is-active");
+        map.flyTo([stockist.lat, stockist.lng], Math.max(map.getZoom(), 12), {
+          duration: 0.65
+        });
+        marker.openPopup();
+      }
+
+      function highlightNearest(indices) {
+        markers.forEach((marker, index) => {
+          marker.setIcon(stockistIcon(stockists[index], indices.includes(index)));
+        });
+      }
+
+      function renderStockistList(items, nearestCount = 0) {
+        const nearestIndices = items.slice(0, nearestCount).map((item) => item.index);
+        highlightNearest(nearestIndices);
+
+        listElement.innerHTML = items.map((item, order) => {
+          const distance = typeof item.distance === "number"
+            ? `<span class="stockist-distance">${item.distance.toFixed(1)} miles away</span>`
+            : "";
+          const rank = order < nearestCount
+            ? `<span class="stockist-rank">${order === 0 ? "Closest" : `Nearby ${order + 1}`}</span>`
+            : "";
+          const nearestClass = order < nearestCount ? " is-nearest" : "";
+
+          return `
+            <li>
+              <button class="${nearestClass.trim()}" type="button" data-stockist="${item.index}">
+                ${rank}
+                <strong>${item.name}</strong>
+                <span>${venueType(item)}</span><br>
+                <span>${item.address}</span>
+                ${distance}
+              </button>
+            </li>
+          `;
+        }).join("");
+
+        listElement.querySelectorAll("button").forEach((button) => {
+          button.addEventListener("click", () => {
+            focusStockist(Number(button.dataset.stockist), button);
+          });
+        });
+      }
+
+      function rankStockists(origin) {
+        return stockists
+          .map((stockist, index) => ({
+            ...stockist,
+            index,
+            distance: distanceInMiles(origin, stockist)
+          }))
+          .sort((a, b) => a.distance - b.distance);
+      }
+
+      function showNearest(origin, label) {
+        const rankedStockists = rankStockists(origin);
+        const nearestCount = Math.min(3, rankedStockists.length);
+        renderStockistList(rankedStockists, nearestCount);
+
+        if (locationStatus && rankedStockists.length) {
+          locationStatus.textContent = `Closest stockists to ${label}: ${rankedStockists.slice(0, nearestCount).map((stockist) => stockist.name).join(", ")}.`;
+        }
+
+        const nearestMarkers = rankedStockists.slice(0, nearestCount).map((stockist) => markers[stockist.index]);
+        if (nearestMarkers.length > 1) {
+          map.fitBounds(L.featureGroup(nearestMarkers).getBounds().pad(0.28));
+        } else if (rankedStockists[0]) {
+          focusStockist(rankedStockists[0].index);
+        }
+
+        const firstButton = listElement.querySelector("button");
+        const closestMarker = rankedStockists[0] ? markers[rankedStockists[0].index] : null;
+        if (firstButton) {
+          firstButton.classList.add("is-active");
+        }
+        if (closestMarker) {
+          closestMarker.openPopup();
+        }
+      }
+
+      async function postcodeToCoordinates(postcode) {
+        const response = await fetch(`https://api.postcodes.io/postcodes/${encodeURIComponent(postcode.trim())}`);
+        if (!response.ok) throw new Error("Postcode not found");
+        const data = await response.json();
+        if (!data.result) throw new Error("Postcode not found");
+        return {
+          lat: data.result.latitude,
+          lng: data.result.longitude
+        };
+      }
+
+      renderStockistList(stockists.map((stockist, index) => ({ ...stockist, index })));
+
+      if (finderForm && locationInput) {
+        finderForm.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const postcode = locationInput.value.trim();
+          if (!postcode) {
+            if (locationStatus) locationStatus.textContent = "Enter a UK postcode to find your nearest stockists.";
+            return;
+          }
+
+          if (locationStatus) locationStatus.textContent = "Finding your nearest stockists...";
+          try {
+            const origin = await postcodeToCoordinates(postcode);
+            showNearest(origin, postcode.toUpperCase());
+          } catch (error) {
+            if (locationStatus) locationStatus.textContent = "Sorry, we could not find that postcode. Please check it and try again.";
+          }
+        });
+      }
+
+      if (useLocationButton && navigator.geolocation) {
+        useLocationButton.addEventListener("click", () => {
+          if (locationStatus) locationStatus.textContent = "Checking your location...";
+          navigator.geolocation.getCurrentPosition((position) => {
+            showNearest({
+              lat: position.coords.latitude,
+              lng: position.coords.longitude
+            }, "your location");
+          }, () => {
+            if (locationStatus) locationStatus.textContent = "We could not access your location. You can enter a UK postcode instead.";
+          });
+        });
+      } else if (useLocationButton) {
+        useLocationButton.disabled = true;
+      }
+    }
+
+    window.addEventListener("load", initStockistMap);
   </script>
 </body>
 </html>
